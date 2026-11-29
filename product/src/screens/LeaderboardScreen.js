@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  FlatList,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, TextInput, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import {
   getLeaderboard,
   getFriendRequests,
@@ -18,40 +9,85 @@ import {
   rejectFriendRequest,
   getMe,
 } from './TokenApi';
+import { LinearGradient } from 'expo-linear-gradient';
+import RingFill from '../components/RingFill';
+import { CreditIcon, FlameIcon, SearchIcon } from '../components/Icons';
+import { Avatar, Eyebrow, PageHeader, PrimaryButton, Segmented, SoftButton } from '../components/ui';
+import { ACCENT, F, SHADOW, alpha, line, ls, useTheme } from '../theme';
 
 function formatMinutes(mins) {
   const m = mins || 0;
   if (m < 60) return `${m}m`;
   const h = Math.floor(m / 60);
   const rem = m % 60;
-  return rem ? `${h}h ${rem}m` : `${h}h`;
+  return rem ? `${h}h ${String(rem).padStart(2, '0')}m` : `${h}h`;
 }
 
-function rankBadge(rank) {
-  if (rank === 1) return '1';
-  if (rank === 2) return '2';
-  if (rank === 3) return '3';
-  return `#${rank ?? '—'}`;
-}
+const TABS = [
+  { key: 'all', label: 'Everyone' },
+  { key: 'friends', label: 'Friends' },
+  { key: 'add', label: 'Add friends' },
+];
 
-function RankRow({ item, highlight }) {
+// one ranking row (Figma "Rank/n")
+function RankRow({ item, index, highlight }) {
+  const { t } = useTheme();
   const label = item.username ? `@${item.username}` : item.name;
   const top = item.rank >= 1 && item.rank <= 3;
   return (
-    <View style={[styles.row, highlight && styles.rowMe, top && styles.rowTop]}>
-      <View style={[styles.rankBubble, top && styles.rankBubbleTop]}>
-        <Text style={[styles.rank, top && styles.rankTop]}>{rankBadge(item.rank)}</Text>
-      </View>
+    <View
+      style={[
+        styles.row,
+        { backgroundColor: t.surface, borderColor: line(t, 0.05), borderWidth: 1 },
+        highlight && { backgroundColor: alpha(ACCENT.g2, 0.1), borderColor: alpha(ACCENT.g2, 0.5), borderWidth: 1.5 },
+      ]}
+    >
+      {top ? (
+        <LinearGradient colors={[ACCENT.g1, ACCENT.g2]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.rankBubble}>
+          <Text style={[styles.rankText, { color: '#FFFFFF' }]}>{item.rank}</Text>
+        </LinearGradient>
+      ) : (
+        <View style={[styles.rankBubble, { backgroundColor: t.track }]}>
+          <Text style={[styles.rankText, { color: t.muted }]}>{item.rank ?? '—'}</Text>
+        </View>
+      )}
+      <Avatar name={item.name || item.username} index={item.id} size={36} />
       <View style={styles.rowMain}>
-        <Text style={styles.rowName} numberOfLines={1}>
+        <Text style={[styles.rowName, { color: t.ink }]} numberOfLines={1}>
           {label}
           {highlight ? '  · you' : ''}
         </Text>
-        <Text style={styles.rowPrimary}>{formatMinutes(item.total_study_time)} studied</Text>
-        <Text style={styles.rowMeta} numberOfLines={1}>
-          {item.token_balance} tokens · {item.current_streak} day streak
+        <View style={styles.metaRow}>
+          <CreditIcon size={12} />
+          <Text style={[styles.meta, { color: t.muted }]}>{item.token_balance}  ·</Text>
+          <FlameIcon size={12} />
+          <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
+            {item.current_streak} day streak
+          </Text>
+        </View>
+      </View>
+      <Text style={[styles.rowTime, { color: top || highlight ? ACCENT.g2 : t.ink }]}>
+        {formatMinutes(item.total_study_time)}
+      </Text>
+    </View>
+  );
+}
+
+// one person in "Add friends" (requests + search results)
+function PersonRow({ name, username, colorKey, meta, children }) {
+  const { t } = useTheme();
+  return (
+    <View style={[styles.row, styles.personRow, { backgroundColor: t.surface, borderColor: line(t, 0.05), borderWidth: 1 }]}>
+      <Avatar name={name || username} index={colorKey} size={40} />
+      <View style={styles.rowMain}>
+        <Text style={[styles.rowName, { color: t.ink }]} numberOfLines={1}>
+          {username ? `@${username}` : name}
+        </Text>
+        <Text style={[styles.meta, { color: t.muted }]} numberOfLines={1}>
+          {meta}
         </Text>
       </View>
+      {children}
     </View>
   );
 }
@@ -173,143 +209,132 @@ export default function LeaderboardScreen() {
     return 'Add';
   }
 
+  const { t } = useTheme();
+  const count = items.length;
+
   const listHeader = (
     <View>
-      <Text style={styles.heading}>Leaderboard</Text>
-      <Text style={styles.subheading}>
-        Ranked by study time, then tokens, then streak
-      </Text>
-
-      <View style={styles.tabs}>
-        {[
-          { key: 'all', label: 'Everyone' },
-          { key: 'friends', label: 'Friends' },
-          { key: 'add', label: 'Add friends' },
-        ].map((t) => (
-          <Pressable
-            key={t.key}
-            style={[styles.tab, tab === t.key && styles.tabOn]}
-            onPress={() => setTab(t.key)}
-          >
-            <Text style={[styles.tabText, tab === t.key && styles.tabTextOn]}>{t.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      <PageHeader
+        title="Leaderboard"
+        sub="Ranked by study time"
+        streak={me?.current_streak}
+        credits={me?.token_balance}
+      />
+      <View style={{ height: 18 }} />
+      <Segmented items={TABS} value={tab} onChange={setTab} />
 
       {tab !== 'add' && myRank ? (
-        <View style={styles.youCard}>
-          <Text style={styles.youLabel}>Your place</Text>
-          <Text style={styles.youRank}>#{myRank}</Text>
-          <Text style={styles.youMeta}>
-            {formatMinutes(me?.total_study_time)} · {me?.token_balance ?? 0} tokens ·{' '}
-            {me?.current_streak ?? 0} streak
-          </Text>
+        <View style={[styles.youCard, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+          <View style={styles.youText}>
+            <Eyebrow>YOUR PLACE</Eyebrow>
+            <Text style={[styles.youRank, { color: t.ink }]}>#{myRank}</Text>
+            <View style={styles.youMeta}>
+              <Text style={[styles.youMetaText, { color: t.muted }]}>
+                {formatMinutes(me?.total_study_time)} ·
+              </Text>
+              <CreditIcon size={13} />
+              <Text style={[styles.youMetaText, { color: t.muted }]}>{me?.token_balance ?? 0} ·</Text>
+              <FlameIcon size={13} />
+              <Text style={[styles.youMetaText, { color: t.muted }]}>{me?.current_streak ?? 0}</Text>
+            </View>
+          </View>
+          {/* fuller ring = higher on the board */}
+          <RingFill size={64} variant="emblem" frac={count ? (count - myRank + 1) / count : 0} />
         </View>
       ) : null}
 
-      {message ? <Text style={styles.message}>{message}</Text> : null}
+      {message ? <Text style={[styles.message, { color: t.muted }]}>{message}</Text> : null}
+      <View style={{ height: 14 }} />
     </View>
   );
 
   if (loading && items.length === 0 && tab !== 'add') {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color="#c1121f" />
+      <View style={[styles.container, styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={ACCENT.g2} />
       </View>
     );
   }
 
   if (tab === 'add') {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { backgroundColor: t.bg }]}>
         <FlatList
           data={searchResults}
           keyExtractor={(item) => String(item.id)}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#c1121f" />
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT.g2} />
           }
           ListHeaderComponent={
             <View>
               {listHeader}
-              <TextInput
-                style={styles.search}
-                placeholder="Search name or username"
-                placeholderTextColor="#8a8a86"
-                value={query}
-                onChangeText={runSearch}
-                autoCapitalize="none"
-                autoCorrect={false}
-              />
-              {searching ? <ActivityIndicator color="#c1121f" style={{ marginVertical: 12 }} /> : null}
+              <View style={[styles.search, { backgroundColor: t.surface, borderColor: line(t, 0.08) }]}>
+                <SearchIcon size={18} color={t.muted} />
+                <TextInput
+                  style={[styles.searchInput, { color: t.ink }]}
+                  placeholder="Search name or username"
+                  placeholderTextColor={alpha(t.muted, 0.7)}
+                  value={query}
+                  onChangeText={runSearch}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+              {searching ? <ActivityIndicator color={ACCENT.g2} style={{ marginTop: 12 }} /> : null}
 
               {incoming.length > 0 ? (
-                <View style={styles.section}>
-                  <Text style={styles.sectionTitle}>Requests for you</Text>
-                  {incoming.map((req) => (
-                    <View key={req.friendship_id} style={styles.requestCard}>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.rowName}>
-                          {req.user.username ? `@${req.user.username}` : req.user.name}
-                        </Text>
-                        <Text style={styles.rowMeta}>
-                          {formatMinutes(req.user.total_study_time)} · {req.user.token_balance} tokens
-                        </Text>
-                      </View>
-                      <Pressable style={styles.smallBtn} onPress={() => onAccept(req.friendship_id)}>
-                        <Text style={styles.smallBtnText}>Accept</Text>
-                      </Pressable>
-                      <Pressable
-                        style={styles.ghostSmall}
-                        onPress={() => onReject(req.friendship_id)}
+                <View>
+                  <Eyebrow size={13} spacing={4} style={styles.sectionTitle}>REQUESTS FOR YOU</Eyebrow>
+                  <View style={styles.stack}>
+                    {incoming.map((req, i) => (
+                      <PersonRow
+                        key={req.friendship_id}
+                        name={req.user.name}
+                        username={req.user.username}
+                        colorKey={req.user.id}
+                        meta={`${formatMinutes(req.user.total_study_time)} · ${req.user.token_balance} credits`}
                       >
-                        <Text style={styles.ghostSmallText}>No</Text>
-                      </Pressable>
-                    </View>
-                  ))}
+                        <PrimaryButton label="Accept" size="small" onPress={() => onAccept(req.friendship_id)} />
+                        <SoftButton label="No" onPress={() => onReject(req.friendship_id)} />
+                      </PersonRow>
+                    ))}
+                  </View>
                 </View>
               ) : null}
 
-              <Text style={[styles.sectionTitle, { marginTop: 8 }]}>Search results</Text>
+              <Eyebrow size={13} spacing={4} style={[styles.sectionTitle, { marginBottom: 8 }]}>
+                SEARCH RESULTS
+              </Eyebrow>
             </View>
           }
           ListEmptyComponent={
-            !searching && query.trim() ? (
-              <Text style={styles.empty}>No users found.</Text>
-            ) : (
-              <Text style={styles.empty}>Type a name to find classmates.</Text>
-            )
+            <Text style={[styles.empty, { color: t.muted }]}>
+              {!searching && query.trim() ? 'No users found.' : 'Type a name to find classmates.'}
+            </Text>
           }
-          renderItem={({ item }) => {
+          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+          renderItem={({ item, index }) => {
             const label = friendActionLabel(item.friendship);
             const disabled = label === 'Friends' || label === 'Pending';
             return (
-              <View style={styles.requestCard}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>
-                    {item.username ? `@${item.username}` : item.name}
-                  </Text>
-                  <Text style={styles.rowMeta}>
-                    {formatMinutes(item.total_study_time)} · {item.token_balance} tokens ·{' '}
-                    {item.current_streak} streak
-                  </Text>
-                </View>
+              <PersonRow
+                name={item.name}
+                username={item.username}
+                colorKey={item.id}
+                meta={`${formatMinutes(item.total_study_time)} · ${item.token_balance} credits · ${item.current_streak} streak`}
+              >
                 {label === 'Accept' ? (
-                  <Pressable
-                    style={styles.smallBtn}
+                  <PrimaryButton
+                    label="Accept"
+                    size="small"
                     onPress={() => onAccept(item.friendship.friendship_id)}
-                  >
-                    <Text style={styles.smallBtnText}>Accept</Text>
-                  </Pressable>
+                  />
+                ) : disabled ? (
+                  <SoftButton label={label} disabled />
                 ) : (
-                  <Pressable
-                    style={[styles.smallBtn, disabled && styles.smallBtnDisabled]}
-                    disabled={disabled}
-                    onPress={() => onAdd(item.id)}
-                  >
-                    <Text style={styles.smallBtnText}>{label}</Text>
-                  </Pressable>
+                  <PrimaryButton label="Add" size="small" onPress={() => onAdd(item.id)} />
                 )}
-              </View>
+              </PersonRow>
             );
           }}
           contentContainerStyle={styles.list}
@@ -319,23 +344,22 @@ export default function LeaderboardScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: t.bg }]}>
       <FlatList
         data={items}
         keyExtractor={(item) => String(item.id)}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#c1121f" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT.g2} />
         }
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
-          <Text style={styles.empty}>
-            {tab === 'friends'
-              ? 'Add friends to compare with them here.'
-              : 'No one on the board yet.'}
+          <Text style={[styles.empty, { color: t.muted }]}>
+            {tab === 'friends' ? 'Add friends to compare with them here.' : 'No one on the board yet.'}
           </Text>
         }
-        renderItem={({ item }) => (
-          <RankRow item={item} highlight={me && item.id === me.id} />
+        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+        renderItem={({ item, index }) => (
+          <RankRow item={item} index={index} highlight={me && item.id === me.id} />
         )}
         contentContainerStyle={styles.list}
       />
@@ -343,202 +367,58 @@ export default function LeaderboardScreen() {
   );
 }
 
+// sizes from the Figma "Board" and "Board · Add friends" frames
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f6f4',
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: {
-    paddingTop: 72,
-    paddingHorizontal: 20,
-    paddingBottom: 120,
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1c1c1a',
-    letterSpacing: -0.4,
-  },
-  subheading: {
-    marginTop: 6,
-    marginBottom: 20,
-    fontSize: 15,
-    color: '#6f6f6a',
-  },
-  tabs: {
-    flexDirection: 'row',
-    backgroundColor: '#ecece8',
-    borderRadius: 999,
-    padding: 4,
-    marginBottom: 16,
-  },
-  tab: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 999,
-    alignItems: 'center',
-  },
-  tabOn: {
-    backgroundColor: '#fff',
-  },
-  tabText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#6f6f6a',
-  },
-  tabTextOn: {
-    color: '#1c1c1a',
-  },
+  container: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  list: { paddingTop: 62, paddingHorizontal: 24, paddingBottom: 120 },
+
   youCard: {
-    backgroundColor: '#1c1c1a',
-    borderRadius: 18,
-    padding: 16,
-    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 14,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    boxShadow: SHADOW.card,
   },
-  youLabel: {
-    color: '#ffffff99',
-    fontSize: 12,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  youRank: {
-    color: '#fff',
-    fontSize: 32,
-    fontWeight: '700',
-    marginTop: 4,
-  },
-  youMeta: {
-    color: '#ffffff99',
-    fontSize: 13,
-    marginTop: 4,
-  },
+  youText: { flex: 1, gap: 2 },
+  youRank: { fontSize: 40, fontFamily: F.bold, letterSpacing: ls(40, -2) },
+  youMeta: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  youMetaText: { fontSize: 13, fontFamily: F.medium },
+  message: { fontSize: 14, fontFamily: F.regular, marginTop: 10 },
+
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
     gap: 12,
-  },
-  rowMe: {
-    borderColor: '#c1121f',
-    borderWidth: 1.5,
-  },
-  rowTop: {
-    backgroundColor: '#fffaf8',
-  },
-  rankBubble: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#ecece8',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rankBubbleTop: {
-    backgroundColor: '#c1121f',
-  },
-  rank: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#6f6f6a',
-  },
-  rankTop: {
-    color: '#fff',
-  },
-  rowMain: {
-    flex: 1,
-  },
-  rowName: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#1c1c1a',
-  },
-  rowPrimary: {
-    marginTop: 3,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#1c1c1a',
-  },
-  rowMeta: {
-    marginTop: 2,
-    fontSize: 13,
-    color: '#6f6f6a',
-  },
-  search: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-    paddingHorizontal: 14,
     paddingVertical: 12,
-    fontSize: 16,
-    color: '#1c1c1a',
-    marginBottom: 12,
+    paddingLeft: 12,
+    paddingRight: 16,
+    borderRadius: 18,
   },
-  section: {
-    marginBottom: 8,
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: '#8a8a86',
-    marginBottom: 10,
-  },
-  requestCard: {
+  personRow: { paddingRight: 12 },
+  rankBubble: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  rankText: { fontSize: 13, fontFamily: F.bold },
+  rowMain: { flex: 1, gap: 2 },
+  rowName: { fontSize: 15, fontFamily: F.semibold },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  meta: { fontSize: 12, fontFamily: F.regular, flexShrink: 1 },
+  rowTime: { fontSize: 15, fontFamily: F.bold },
+
+  search: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  smallBtn: {
-    backgroundColor: '#1c1c1a',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
     borderRadius: 999,
+    borderWidth: 1,
   },
-  smallBtnDisabled: {
-    backgroundColor: '#bbb',
-  },
-  smallBtnText: {
-    color: '#fff',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  ghostSmall: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  ghostSmallText: {
-    color: '#6f6f6a',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  empty: {
-    textAlign: 'center',
-    color: '#8a8a86',
-    marginTop: 24,
-    fontSize: 15,
-  },
-  message: {
-    textAlign: 'center',
-    color: '#6f6f6a',
-    marginBottom: 10,
-    fontSize: 14,
-  },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: F.medium, padding: 0, outlineStyle: 'none' },
+  sectionTitle: { marginTop: 20 },
+  stack: { gap: 8, marginTop: 8 },
+  empty: { fontSize: 14, fontFamily: F.regular, lineHeight: 20 },
 });

@@ -1,39 +1,54 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  ActivityIndicator,
-  FlatList,
-  Platform,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { View, Text, Pressable, StyleSheet, ActivityIndicator, ScrollView } from 'react-native';
 import { getStreakHistory } from './TokenApi';
+import { CheckCircleIcon, CheckIcon, ChevronLeftIcon, FlameIcon } from '../components/Icons';
+import { ACCENT, F, SHADOW, alpha, line, ls, useTheme } from '../theme';
 
-function formatDay(iso) {
-  if (!iso) return '—';
-  const d = new Date(iso.includes('T') ? iso : iso + 'T12:00:00');
-  return d.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+// '2026-11-27' or a full timestamp -> Date
+function toDate(iso) {
+  return new Date(iso.includes('T') ? iso : iso + 'T12:00:00');
 }
 
+// local date -> '2026-11-27'
+function isoDay(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// "Fri, Nov 27"  (withYear: "Mon, Nov 23, 2026")
+function formatDay(iso, withYear = false) {
+  if (!iso) return '—';
+  const d = toDate(iso);
+  const base = `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()}`;
+  return withYear ? `${base}, ${d.getFullYear()}` : base;
+}
+
+// "Nov 27, 14:10"
 function formatWhen(iso) {
   if (!iso) return '—';
   const d = new Date(iso);
-  return d.toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${hh}:${mm}`;
+}
+
+// Monday..Sunday of this week as '2026-11-23' strings
+function thisWeek() {
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay() + 6) % 7));
+  return WEEK.map((_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return isoDay(d);
   });
 }
 
 export default function StreakScreen({ onBack }) {
+  const { t } = useTheme();
   const [current, setCurrent] = useState(0);
   const [startedOn, setStartedOn] = useState(null);
   const [lastActive, setLastActive] = useState(null);
@@ -53,222 +68,158 @@ export default function StreakScreen({ onBack }) {
       .finally(() => setLoading(false));
   }, []);
 
+  const checked = new Set(days.map((d) => d.day));
+  const week = thisWeek();
+
   return (
-    <View style={styles.container}>
-      <View style={styles.topBar}>
-        <Pressable onPress={onBack} style={styles.backBtn} hitSlop={8}>
-          <Ionicons name="chevron-back" size={22} color="#1c1c1a" />
-          <Text style={styles.backText}>Back</Text>
+    <View style={[styles.container, { backgroundColor: t.bg }]}>
+      <ScrollView contentContainerStyle={styles.scroll}>
+        <Pressable onPress={onBack} style={styles.back} hitSlop={8}>
+          <ChevronLeftIcon size={22} color={t.ink} />
+          <Text style={[styles.backText, { color: t.ink }]}>Back</Text>
         </Pressable>
-      </View>
 
-      {loading ? (
-        <ActivityIndicator color="#c1121f" style={{ marginTop: 48 }} />
-      ) : error ? (
-        <Text style={styles.error}>{error}</Text>
-      ) : (
-        <>
-          <Text style={styles.heading}>Current streak</Text>
-          <Text style={styles.big}>{current}</Text>
-          <Text style={styles.sub}>
-            {current === 1 ? 'day in a row' : 'days in a row'}
-          </Text>
-
-          <View style={styles.metaCard}>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Started</Text>
-              <Text style={styles.metaValue}>
-                {current > 0 ? formatDay(startedOn) : 'No active streak'}
-              </Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.metaRow}>
-              <Text style={styles.metaLabel}>Last check-in</Text>
-              <Text style={styles.metaValue}>{formatWhen(lastActive)}</Text>
-            </View>
-          </View>
-
-          <Text style={styles.section}>Check-in history</Text>
-          <Text style={styles.hint}>
-            Each day you start the timer is saved here.
-          </Text>
-
-          {days.length === 0 ? (
-            <Text style={styles.empty}>
-              No history yet. Start a focus session to begin.
-            </Text>
-          ) : (
-            <FlatList
-              data={days}
-              keyExtractor={(item) => item.day}
-              contentContainerStyle={styles.list}
-              showsVerticalScrollIndicator={false}
-              renderItem={({ item, index }) => {
-                const isStart =
-                  startedOn && item.day === startedOn && current > 0;
-                return (
-                  <View style={[styles.row, index === 0 && styles.rowFirst]}>
-                    <View style={styles.dot} />
-                    <View style={styles.rowBody}>
-                      <Text style={styles.dayText}>{formatDay(item.day)}</Text>
-                      {isStart ? (
-                        <Text style={styles.tag}>Streak started</Text>
-                      ) : index === 0 ? (
-                        <Text style={styles.tag}>Latest</Text>
-                      ) : null}
+        {loading ? (
+          <ActivityIndicator color={ACCENT.g2} style={{ marginTop: 48 }} />
+        ) : error ? (
+          <Text style={styles.error}>{error}</Text>
+        ) : (
+          <>
+            {/* streak number + this week's check-ins */}
+            <View style={[styles.hero, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+              <View style={styles.heroTop}>
+                <View style={[styles.flameTile, { backgroundColor: alpha(ACCENT.flameTile, 0.12) }]}>
+                  <FlameIcon size={30} />
+                </View>
+                <View>
+                  <Text style={[styles.big, { color: t.ink }]}>{current}</Text>
+                  <Text style={[styles.sub, { color: t.muted }]}>
+                    {current === 1 ? 'day in a row' : 'days in a row'}
+                  </Text>
+                </View>
+              </View>
+              <View style={styles.week}>
+                {week.map((day, i) => {
+                  const on = checked.has(day);
+                  return (
+                    <View
+                      key={day}
+                      style={[styles.day, { backgroundColor: on ? alpha(ACCENT.orange, 0.12) : t.track }]}
+                    >
+                      <Text style={[styles.dayLetter, { color: on ? ACCENT.orange : t.muted }]}>{WEEK[i]}</Text>
+                      {on ? (
+                        <CheckIcon size={16} color={ACCENT.orange} />
+                      ) : (
+                        <View style={[styles.dayDot, { backgroundColor: alpha(t.muted, 0.4) }]} />
+                      )}
                     </View>
-                  </View>
-                );
-              }}
-            />
-          )}
-        </>
-      )}
+                  );
+                })}
+              </View>
+            </View>
+
+            <View style={[styles.meta, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+              <View style={styles.metaRow}>
+                <Text style={[styles.metaLabel, { color: t.muted }]}>Started</Text>
+                <Text style={[styles.metaValue, { color: t.ink }]}>
+                  {current > 0 ? formatDay(startedOn, true) : 'No active streak'}
+                </Text>
+              </View>
+              <View style={[styles.divider, { backgroundColor: line(t, 0.07) }]} />
+              <View style={styles.metaRow}>
+                <Text style={[styles.metaLabel, { color: t.muted }]}>Last check-in</Text>
+                <Text style={[styles.metaValue, { color: t.ink }]}>{formatWhen(lastActive)}</Text>
+              </View>
+            </View>
+
+            <Text style={[styles.section, { color: t.ink }]}>Check-in history</Text>
+            <Text style={[styles.hint, { color: t.muted }]}>Each day you start the timer is saved here.</Text>
+
+            {days.length === 0 ? (
+              <Text style={[styles.empty, { color: t.muted }]}>No history yet. Start a focus session to begin.</Text>
+            ) : (
+              <View style={[styles.history, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+                {days.map((item, index) => {
+                  const isStart = startedOn && item.day === startedOn && current > 0;
+                  const latest = index === 0;
+                  const tag = isStart ? 'Streak started' : latest ? 'Latest' : null;
+                  return (
+                    <View key={item.day}>
+                      {index > 0 ? <View style={[styles.divider, { backgroundColor: line(t, 0.06) }]} /> : null}
+                      <View style={styles.row}>
+                        <CheckCircleIcon size={22} color={latest ? ACCENT.orange : t.muted} />
+                        <Text
+                          style={[
+                            styles.dayText,
+                            { color: t.ink, fontFamily: latest ? F.semibold : F.regular },
+                          ]}
+                        >
+                          {formatDay(item.day)}
+                        </Text>
+                        {tag ? (
+                          <View
+                            style={[
+                              styles.tag,
+                              { backgroundColor: tag === 'Latest' ? alpha(ACCENT.orange, 0.12) : t.track },
+                            ]}
+                          >
+                            <Text style={[styles.tagText, { color: tag === 'Latest' ? ACCENT.orange : t.muted }]}>
+                              {tag}
+                            </Text>
+                          </View>
+                        ) : null}
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </>
+        )}
+      </ScrollView>
     </View>
   );
 }
 
+// sizes from the Figma "Streak" frame (option B, orange accents)
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f6f4',
-    paddingTop: Platform.OS === 'ios' ? 56 : 40,
-    paddingHorizontal: 24,
+  container: { flex: 1 },
+  scroll: { paddingTop: 62, paddingHorizontal: 24, paddingBottom: 40 },
+  back: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, alignSelf: 'flex-start' },
+  backText: { fontSize: 16, fontFamily: F.semibold },
+  error: { color: '#C1121F', fontSize: 14, fontFamily: F.regular, marginTop: 24 },
+
+  hero: {
+    marginTop: 14,
+    paddingTop: 22,
+    paddingBottom: 20,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    gap: 16,
+    boxShadow: SHADOW.card,
   },
-  topBar: {
-    marginBottom: 24,
-  },
-  backBtn: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    backgroundColor: '#fff',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  backText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#1c1c1a',
-    marginRight: 2,
-  },
-  heading: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: '#8a8a86',
-    marginBottom: 4,
-  },
-  big: {
-    fontSize: 72,
-    fontWeight: '200',
-    color: '#c1121f',
-    letterSpacing: -2,
-    lineHeight: 80,
-  },
-  sub: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1c1c1a',
-    marginBottom: 20,
-  },
-  metaCard: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 4,
-    marginBottom: 32,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 14,
-  },
-  metaLabel: {
-    fontSize: 14,
-    color: '#8a8a86',
-    fontWeight: '500',
-  },
-  metaValue: {
-    fontSize: 14,
-    color: '#1c1c1a',
-    fontWeight: '600',
-    maxWidth: '60%',
-    textAlign: 'right',
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: '#e6e6e2',
-  },
-  section: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1.1,
-    textTransform: 'uppercase',
-    color: '#8a8a86',
-    marginBottom: 6,
-  },
-  hint: {
-    fontSize: 13,
-    color: '#8a8a86',
-    marginBottom: 14,
-  },
-  list: {
-    paddingBottom: 40,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    marginBottom: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  rowFirst: {
-    borderColor: '#c1121f33',
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: '#c1121f',
-    marginRight: 12,
-  },
-  rowBody: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  dayText: {
-    fontSize: 16,
-    fontWeight: '500',
-    color: '#1c1c1a',
-  },
-  tag: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#c1121f',
-  },
-  empty: {
-    marginTop: 4,
-    fontSize: 15,
-    color: '#8a8a86',
-  },
-  error: {
-    marginTop: 24,
-    fontSize: 15,
-    color: '#c1121f',
-  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  flameTile: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  big: { fontSize: 40, fontFamily: F.bold, letterSpacing: ls(40, -2) },
+  sub: { fontSize: 14, fontFamily: F.medium },
+  week: { flexDirection: 'row', gap: 6, alignItems: 'flex-start' },
+  day: { flex: 1, alignItems: 'center', gap: 6, paddingVertical: 8, borderRadius: 14 },
+  dayLetter: { fontSize: 12, fontFamily: F.semibold },
+  dayDot: { width: 8, height: 8, borderRadius: 4 },
+
+  meta: { marginTop: 14, padding: 16, borderRadius: 20, borderWidth: 1, gap: 12 },
+  metaRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  metaLabel: { fontSize: 14, fontFamily: F.regular },
+  metaValue: { fontSize: 14, fontFamily: F.semibold },
+  divider: { height: 1 },
+
+  section: { fontSize: 18, fontFamily: F.bold, marginTop: 18 },
+  hint: { fontSize: 13, fontFamily: F.regular, marginTop: 2 },
+  empty: { fontSize: 14, fontFamily: F.regular, marginTop: 10 },
+  history: { marginTop: 10, paddingVertical: 4, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  dayText: { flex: 1, fontSize: 15 },
+  tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  tagText: { fontSize: 11, fontFamily: F.semibold },
 });

@@ -929,7 +929,7 @@ def list_redemptions(
 # user can see their past study times and stats.
 
 LOG_STATUSES = ("completed", "cancelled")
-MAX_SESSION_SECONDS = 3 * 60 * 60 + 60  # timer max is 180 min (+1 min slack)
+MAX_SESSION_SECONDS = 5 * 60 * 60 + 60  # timer max is 300 min (+1 min slack)
 
 
 class LogSessionRequest(BaseModel):
@@ -973,8 +973,8 @@ def log_session(
     # check the input so nobody can save fake or broken sessions
     if data.status not in LOG_STATUSES:
         raise HTTPException(status_code=400, detail="status must be completed or cancelled.")
-    if data.planned_duration < 1 or data.planned_duration > 180:
-        raise HTTPException(status_code=400, detail="planned_duration must be 1 to 180 minutes.")
+    if data.planned_duration < 1 or data.planned_duration > 300:
+        raise HTTPException(status_code=400, detail="planned_duration must be 1 to 300 minutes.")
     if data.seconds_studied < 1 or data.seconds_studied > MAX_SESSION_SECONDS:
         raise HTTPException(status_code=400, detail="seconds_studied is not valid.")
     if data.seconds_studied > data.planned_duration * 60 + 60:

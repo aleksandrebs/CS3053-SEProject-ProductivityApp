@@ -1,122 +1,75 @@
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import { BlurView } from 'expo-blur';
-import { Ionicons } from '@expo/vector-icons';
+import { ACCENT, F, alpha, useTheme } from '../theme';
+import { GiftIcon, PersonIcon, StatsIcon, TimerIcon, TrophyIcon } from './Icons';
 
 const TABS = [
-  { key: 'leaderboard', label: 'Board', icon: 'trophy-outline', iconActive: 'trophy' },
-  { key: 'timer', label: 'Timer', icon: 'timer-outline', iconActive: 'timer' },
-  { key: 'redeem', label: 'Redeem', icon: 'gift-outline', iconActive: 'gift' },
-  { key: 'stats', label: 'Stats', icon: 'stats-chart-outline', iconActive: 'stats-chart' },
-  { key: 'profile', label: 'Profile', icon: 'person-outline', iconActive: 'person' },
+    { key: 'leaderboard', label: 'Board', Icon: TrophyIcon },
+    { key: 'timer', label: 'Timer', Icon: TimerIcon },
+    { key: 'redeem', label: 'Redeem', Icon: GiftIcon },
+    { key: 'stats', label: 'Stats', Icon: StatsIcon },
+    { key: 'profile', label: 'Profile', Icon: PersonIcon },
 ];
 
+// "Nav bar" component in Figma (Theme = Light / Dark)
 export default function BottomTabBar({ activeTab, onChangeTab }) {
-  return (
-    <View style={styles.wrap} pointerEvents="box-none">
-      <View style={styles.shell}>
-        {Platform.OS === 'web' ? (
-          <View style={[StyleSheet.absoluteFill, styles.webGlass]} />
-        ) : (
-          <BlurView
-            intensity={Platform.OS === 'ios' ? 60 : 85}
-            tint="light"
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-        <View style={styles.tint} />
-        <View style={styles.edge} />
+    const { t } = useTheme();
+    const c = t.dark
+        ? { bg: alpha('#16201D', 0.94), border: 'rgba(255,255,255,0.08)', shadow: 'rgba(0,0,0,0.45)',
+            on: '#3DDC97', onLabel: '#FFFFFF', off: '#7E9690', pill: alpha(ACCENT.g2, 0.2) }
+        : { bg: 'rgba(255,255,255,0.88)', border: 'rgba(255,255,255,0.6)', shadow: 'rgba(0,0,0,0.12)',
+            on: ACCENT.g2, onLabel: t.ink, off: '#8A8A8A', pill: alpha(ACCENT.g2, 0.1) };
 
-        <View style={styles.row}>
-          {TABS.map((tab) => {
-            const active = activeTab === tab.key;
-            return (
-              <Pressable
-                key={tab.key}
-                style={styles.tab}
-                onPress={() => onChangeTab(tab.key)}
-              >
-                <View style={[styles.pill, active && styles.pillOn]}>
-                  <Ionicons
-                    name={active ? tab.iconActive : tab.icon}
-                    size={18}
-                    color={active ? '#111' : '#11111188'}
-                  />
-                  <Text style={[styles.label, active && styles.labelOn]}>{tab.label}</Text>
+    return (
+        <View style={styles.wrap} pointerEvents="box-none">
+            <View style={[styles.shadow, { boxShadow: `0px 8px 16px ${c.shadow}` }]}>
+                <View
+                    style={[
+                        styles.shell,
+                        { borderColor: c.border },
+                        // browsers: frosted glass like the BlurView on phones
+                        Platform.OS === 'web' && { backdropFilter: 'blur(20px)' },
+                    ]}
+                >
+                    {Platform.OS !== 'web' ? (
+                        <BlurView intensity={40} tint={t.dark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+                    ) : null}
+                    <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />
+                    <View style={styles.row}>
+                        {TABS.map(({ key, label, Icon }) => {
+                            const active = activeTab === key;
+                            return (
+                                <Pressable key={key} style={styles.tab} onPress={() => onChangeTab(key)}>
+                                    <View style={[styles.pill, active && { backgroundColor: c.pill }]}>
+                                        <Icon size={20} color={active ? c.on : c.off} />
+                                        <Text style={[styles.label, { color: active ? c.onLabel : c.off }]}>
+                                            {label}
+                                        </Text>
+                                    </View>
+                                </Pressable>
+                            );
+                        })}
+                    </View>
                 </View>
-              </Pressable>
-            );
-          })}
+            </View>
         </View>
-      </View>
-    </View>
-  );
+    );
 }
 
 const styles = StyleSheet.create({
-  wrap: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: Platform.OS === 'ios' ? 26 : 16,
-  },
-  shell: {
-    width: '100%',
-    maxWidth: 400,
-    borderRadius: 999,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.45)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
-    elevation: 10,
-  },
-  webGlass: {
-    backgroundColor: 'rgba(255,255,255,0.72)',
-  },
-  tint: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(255,255,255,0.18)',
-  },
-  edge: {
-    position: 'absolute',
-    top: 0.5,
-    left: 18,
-    right: 18,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 7,
-    paddingHorizontal: 6,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  pill: {
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: 2,
-    paddingVertical: 6,
-    paddingHorizontal: 6,
-    borderRadius: 999,
-  },
-  pillOn: {
-    backgroundColor: 'rgba(255,255,255,0.62)',
-  },
-  label: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#11111188',
-  },
-  labelOn: {
-    color: '#111',
-  },
+    wrap: {
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingBottom: 26,
+    },
+    shadow: { width: '100%', maxWidth: 400, borderRadius: 999 },
+    shell: { borderRadius: 999, overflow: 'hidden', borderWidth: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingHorizontal: 6 }, // + 1px border = Figma 7
+    tab: { flex: 1 },
+    pill: { alignItems: 'center', gap: 2, paddingVertical: 6, paddingHorizontal: 4, borderRadius: 999 },
+    label: { fontSize: 10, fontFamily: F.semibold },
 });
