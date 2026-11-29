@@ -1,7 +1,15 @@
 import { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { useFonts } from 'expo-font';
+// only the 5 weights the design uses (the package index would bundle all 18)
+import { Inter_300Light } from '@expo-google-fonts/inter/300Light';
+import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_600SemiBold } from '@expo-google-fonts/inter/600SemiBold';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
 import { setItem } from './src/storage';
+import { ThemeProvider, useTheme } from './src/theme';
 import LoginScreen from './src/screens/LoginScreen';
 import SignUpScreen from './src/screens/SignUpScreen';
 import TimerScreen from './src/screens/TimerScreen';
@@ -13,6 +21,28 @@ import StatsScreen from './src/screens/StatsScreen';
 import BottomTabBar from './src/components/BottomTabBar';
 
 export default function App() {
+  // Inter is the font used in the Figma design
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_300Light,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
+  if (!fontsLoaded && !fontError) return null; // if Inter fails, show the app with the system font
+
+  return (
+    <ThemeProvider>
+      <AppScreens />
+    </ThemeProvider>
+  );
+}
+
+function AppScreens() {
+  const { t } = useTheme();
+  // status bar text: dark on the light theme, light on the dark theme
+  const barStyle = t.dark ? 'light' : 'dark';
+
   // which screen we're on: 'login', 'signup' or 'main' (logged in)
   const [screen, setScreen] = useState('login');
 
@@ -38,7 +68,7 @@ export default function App() {
   if (screen === 'main') {
     // timer stays mounted (just hidden) so it keeps running on other tabs
     return (
-      <View style={styles.main}>
+      <View style={[styles.main, { backgroundColor: t.bg }]}>
         <View
           style={[
             styles.page,
@@ -67,9 +97,7 @@ export default function App() {
           </>
         )}
 
-        <StatusBar
-          style={overlay || activeTab !== 'timer' ? 'dark' : 'light'}
-        />
+        <StatusBar style={barStyle} />
       </View>
     );
   }
@@ -81,7 +109,7 @@ export default function App() {
           onSignUp={() => setScreen('login')}
           onBackToLogin={() => setScreen('login')}
         />
-        <StatusBar style="auto" />
+        <StatusBar style={barStyle} />
       </>
     );
   }
@@ -92,7 +120,7 @@ export default function App() {
         onLoginSuccess={handleLoginSuccess}
         onCreateAccount={() => setScreen('signup')}
       />
-      <StatusBar style="auto" />
+      <StatusBar style={barStyle} />
     </>
   );
 }

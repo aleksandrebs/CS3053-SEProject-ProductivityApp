@@ -1,13 +1,11 @@
 import { useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  ScrollView,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, StyleSheet, ActivityIndicator, ScrollView, RefreshControl } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { getStudyStats, getStudyHistory } from './TokenApi';
+import RingFill from '../components/RingFill';
+import { CreditIcon, FlameIcon } from '../components/Icons';
+import { Card, Eyebrow, PageHeader } from '../components/ui';
+import { ACCENT, F, SHADOW, alpha, line, ls, useTheme } from '../theme';
 
 // 95 -> "1m 35s", 1500 -> "25m", 4800 -> "1h 20m"
 function formatDuration(secs) {
@@ -20,21 +18,22 @@ function formatDuration(secs) {
   return rest > 0 && m < 10 ? `${m}m ${rest}s` : `${m}m`;
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "Fri, Nov 27 · 14:10"
 function formatWhen(iso) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const d = new Date(iso);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  return `${DAYS[d.getDay()]}, ${MONTHS[d.getMonth()]} ${d.getDate()} · ${hh}:${mm}`;
 }
 
 function dayLetter(isoDay) {
   // noon so the date doesn't move to another day in any time zone
   const d = new Date(isoDay + 'T12:00:00');
-  return d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2);
+  return DAYS[d.getDay()].slice(0, 2);
 }
 
 export default function StatsScreen() {
@@ -67,215 +66,209 @@ export default function StatsScreen() {
     load();
   }
 
+
+  const { t } = useTheme();
+
   if (loading) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color="#c1121f" />
+      <View style={[styles.container, styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={ACCENT.g2} />
       </View>
     );
   }
 
   const days = stats?.last_7_days || [];
   const maxDay = Math.max(1, ...days.map((d) => d.seconds));
+  const today = stats?.today_seconds || 0;
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: t.bg }]}>
       <ScrollView
         contentContainerStyle={styles.scroll}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={ACCENT.g2} />}
       >
-        <Text style={styles.heading}>Stats</Text>
-        <Text style={styles.title}>Your study time</Text>
+        <PageHeader title="Stats" sub="Your study time" streak={stats?.current_streak ?? 0} />
 
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={[styles.error]}>{error}</Text> : null}
 
-        {/* today + week + all time */}
-        <View style={styles.hero}>
-          <Text style={styles.heroLabel}>Today</Text>
-          <Text style={styles.heroValue}>{formatDuration(stats?.today_seconds)}</Text>
+        {/* today + week + all time + streak */}
+        <View style={[styles.hero, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+          <View style={styles.heroTop}>
+            <View>
+              <Eyebrow>TODAY</Eyebrow>
+              <Text style={[styles.heroValue, { color: t.ink }]}>{formatDuration(today)}</Text>
+            </View>
+            {/* today compared with your best day this week */}
+            <RingFill size={58} variant="ring" frac={today / maxDay} />
+          </View>
           <View style={styles.heroRow}>
-            <View>
-              <Text style={styles.heroSmallLabel}>This week</Text>
-              <Text style={styles.heroSmallValue}>{formatDuration(stats?.week_seconds)}</Text>
-            </View>
-            <View>
-              <Text style={styles.heroSmallLabel}>All time</Text>
-              <Text style={styles.heroSmallValue}>{formatDuration(stats?.total_seconds)}</Text>
-            </View>
-            <View>
-              <Text style={styles.heroSmallLabel}>Streak</Text>
-              <Text style={styles.heroSmallValue}>🔥 {stats?.current_streak ?? 0}</Text>
-            </View>
+            <HeroStat label="This week" value={formatDuration(stats?.week_seconds)} />
+            <HeroStat label="All time" value={formatDuration(stats?.total_seconds)} />
+            <HeroStat label="Streak" value={String(stats?.current_streak ?? 0)} flame />
           </View>
         </View>
 
         {/* small stat cards */}
-        <View style={styles.grid}>
+        <View style={styles.gridRow}>
           <StatCard label="Sessions done" value={stats?.sessions_completed ?? 0} />
           <StatCard label="Completion rate" value={`${stats?.completion_rate ?? 0}%`} />
+        </View>
+        <View style={styles.gridRow}>
           <StatCard label="Average session" value={formatDuration(stats?.average_seconds)} />
           <StatCard label="Longest session" value={formatDuration(stats?.longest_seconds)} />
         </View>
 
         {/* last 7 days bar chart */}
-        <View style={styles.card}>
-          <Text style={styles.cardLabel}>Last 7 days</Text>
+        <Card style={styles.chartCard}>
+          <Eyebrow>LAST 7 DAYS</Eyebrow>
           <View style={styles.chart}>
             {days.map((d, i) => {
               const isToday = i === days.length - 1;
-              const height = d.seconds > 0 ? Math.max(6, (d.seconds / maxDay) * 110) : 3;
+              const height = d.seconds > 0 ? Math.max(8, (d.seconds / maxDay) * 86) : 4;
               return (
                 <View key={d.day} style={styles.barCol}>
-                  <Text style={styles.barValue}>
-                    {d.seconds > 0 ? formatDuration(d.seconds) : ''}
+                  <Text
+                    style={[
+                      styles.barValue,
+                      { color: isToday ? ACCENT.g2 : t.muted, fontFamily: isToday ? F.bold : F.regular },
+                    ]}
+                  >
+                    {d.seconds > 0 ? formatDuration(d.seconds) : ' '}
                   </Text>
-                  <View style={[styles.bar, { height }, isToday && styles.barToday]} />
-                  <Text style={[styles.barDay, isToday && styles.barDayToday]}>
+                  {isToday && d.seconds > 0 ? (
+                    <LinearGradient
+                      colors={[ACCENT.g1, ACCENT.g2]}
+                      start={{ x: 0, y: 0 }}
+                      end={{ x: 0, y: 1 }}
+                      style={[styles.bar, { height }]}
+                    />
+                  ) : (
+                    <View style={[styles.bar, { height, backgroundColor: d.seconds > 0 ? t.chartBar : t.track }]} />
+                  )}
+                  <Text
+                    style={[
+                      styles.barDay,
+                      { color: isToday ? ACCENT.g2 : t.muted, fontFamily: isToday ? F.bold : F.semibold },
+                    ]}
+                  >
                     {dayLetter(d.day)}
                   </Text>
                 </View>
               );
             })}
           </View>
-        </View>
+        </Card>
 
         {/* past sessions */}
-        <Text style={styles.section}>History</Text>
+        <Eyebrow style={styles.section}>HISTORY</Eyebrow>
         {history.length === 0 ? (
-          <Text style={styles.empty}>
+          <Text style={[styles.empty, { color: t.muted }]}>
             No sessions yet. Start a focus session on the timer and it will show up here.
           </Text>
         ) : (
-          history.map((s) => {
-            const done = s.status === 'completed';
-            return (
-              <View key={s.id} style={styles.item}>
-                <View style={styles.itemTop}>
-                  <Text style={styles.itemWhen}>{formatWhen(s.start_time)}</Text>
-                  <Text style={styles.itemTime}>{formatDuration(s.seconds_studied)}</Text>
-                </View>
-                <View style={styles.itemBottom}>
-                  <View style={[styles.pill, done ? styles.pillDone : styles.pillCancel]}>
-                    <Text style={[styles.pillText, done ? styles.pillTextDone : styles.pillTextCancel]}>
-                      {done ? 'Completed' : 'Cancelled'}
-                    </Text>
+          <View style={styles.historyList}>
+            {history.map((s) => {
+              const done = s.status === 'completed';
+              return (
+                <Card key={s.id} style={styles.item}>
+                  <View style={styles.itemTop}>
+                    <Text style={[styles.itemWhen, { color: t.ink }]}>{formatWhen(s.start_time)}</Text>
+                    <Text style={[styles.itemTime, { color: t.ink }]}>{formatDuration(s.seconds_studied)}</Text>
                   </View>
-                  <Text style={styles.itemMeta}>
-                    planned {s.planned_duration} min · 🍅 +{s.tokens_earned}
-                  </Text>
-                </View>
-              </View>
-            );
-          })
+                  <View style={styles.itemBottom}>
+                    <View
+                      style={[styles.pill, { backgroundColor: done ? alpha(ACCENT.g2, 0.12) : t.track }]}
+                    >
+                      <Text style={[styles.pillText, { color: done ? ACCENT.g2 : t.muted }]}>
+                        {done ? 'Completed' : 'Cancelled'}
+                      </Text>
+                    </View>
+                    <View style={styles.itemMetaRow}>
+                      <Text style={[styles.itemMeta, { color: t.muted }]}>
+                        planned {s.planned_duration} min · +{s.tokens_earned}
+                      </Text>
+                      <CreditIcon size={13} />
+                    </View>
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </View>
   );
 }
 
-function StatCard({ label, value }) {
+function HeroStat({ label, value, flame }) {
+  const { t } = useTheme();
   return (
-    <View style={styles.statCard}>
-      <Text style={styles.cardLabel}>{label}</Text>
-      <Text style={styles.statValue}>{value}</Text>
+    <View style={styles.heroStat}>
+      <Text style={[styles.heroStatLabel, { color: t.muted }]}>{label}</Text>
+      <View style={styles.heroStatValueRow}>
+        {flame ? <FlameIcon size={16} /> : null}
+        <Text style={[styles.heroStatValue, { color: t.ink }]}>{value}</Text>
+      </View>
     </View>
   );
 }
 
+function StatCard({ label, value }) {
+  const { t } = useTheme();
+  return (
+    <Card style={styles.statCard}>
+      <Text style={[styles.statLabel, { color: t.muted }]}>{label}</Text>
+      <Text style={[styles.statValue, { color: t.ink }]}>{value}</Text>
+    </Card>
+  );
+}
+
+// sizes from the Figma "Stats" frame
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#f6f6f4' },
+  container: { flex: 1 },
   center: { alignItems: 'center', justifyContent: 'center' },
-  scroll: { paddingTop: 72, paddingHorizontal: 24, paddingBottom: 120 },
-  heading: {
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: '#8a8a86',
-    marginBottom: 8,
+  scroll: { paddingTop: 62, paddingHorizontal: 24, paddingBottom: 120 },
+  error: { color: '#C1121F', fontSize: 14, fontFamily: F.regular, marginTop: 12 },
+
+  hero: {
+    marginTop: 18,
+    paddingVertical: 18,
+    paddingHorizontal: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    gap: 14,
+    boxShadow: SHADOW.card,
   },
-  title: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1c1c1a',
-    letterSpacing: -0.4,
-    marginBottom: 20,
-  },
-  error: { color: '#c1121f', fontSize: 14, marginBottom: 12 },
-  hero: { backgroundColor: '#1c1c1a', borderRadius: 18, padding: 20, marginBottom: 14 },
-  heroLabel: { color: '#ffffff99', fontSize: 13, fontWeight: '500' },
-  heroValue: { color: '#fff', fontSize: 40, fontWeight: '700', marginTop: 2, marginBottom: 16 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  heroValue: { fontSize: 38, fontFamily: F.bold, letterSpacing: ls(38, -2) },
   heroRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  heroSmallLabel: { color: '#ffffff80', fontSize: 12, fontWeight: '500', marginBottom: 2 },
-  heroSmallValue: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    rowGap: 12,
-    marginBottom: 14,
-  },
-  statCard: {
-    width: '48%',
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  statValue: { fontSize: 22, fontWeight: '700', color: '#1c1c1a' },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 24,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  cardLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8a8a86',
-    marginBottom: 8,
-    letterSpacing: 0.3,
-  },
-  chart: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    justifyContent: 'space-between',
-    height: 150,
-    marginTop: 4,
-  },
-  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end' },
-  barValue: { fontSize: 9, color: '#8a8a86', marginBottom: 4 },
-  bar: { width: 18, borderRadius: 6, backgroundColor: '#d9d9d4' },
-  barToday: { backgroundColor: '#c1121f' },
-  barDay: { marginTop: 6, fontSize: 12, color: '#8a8a86', fontWeight: '600' },
-  barDayToday: { color: '#c1121f' },
-  section: { fontSize: 18, fontWeight: '700', color: '#1c1c1a', marginBottom: 12 },
-  empty: { color: '#6f6f6a', fontSize: 14, lineHeight: 20 },
-  item: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
+  heroStat: { gap: 2 },
+  heroStatLabel: { fontSize: 12, fontFamily: F.medium },
+  heroStatValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  heroStatValue: { fontSize: 17, fontFamily: F.semibold },
+
+  gridRow: { flexDirection: 'row', gap: 10, marginTop: 10 },
+  statCard: { flex: 1, paddingVertical: 14, gap: 4 },
+  statLabel: { fontSize: 12, fontFamily: F.medium },
+  statValue: { fontSize: 22, fontFamily: F.bold, letterSpacing: ls(22, -1) },
+
+  chartCard: { marginTop: 10, gap: 12 },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  barCol: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4 },
+  barValue: { fontSize: 9 },
+  bar: { width: 22, borderRadius: 7 },
+  barDay: { fontSize: 12 },
+
+  section: { marginTop: 14, marginBottom: 8 },
+  empty: { fontSize: 14, fontFamily: F.regular, lineHeight: 20 },
+  historyList: { gap: 10 },
+  item: { paddingVertical: 14, gap: 8 },
   itemTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  itemWhen: { fontSize: 15, fontWeight: '600', color: '#1c1c1a' },
-  itemTime: { fontSize: 17, fontWeight: '700', color: '#1c1c1a' },
-  itemBottom: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
+  itemWhen: { fontSize: 15, fontFamily: F.semibold },
+  itemTime: { fontSize: 17, fontFamily: F.bold },
+  itemBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  pillDone: { backgroundColor: '#e6f4ea' },
-  pillCancel: { backgroundColor: '#efefec' },
-  pillText: { fontSize: 12, fontWeight: '600' },
-  pillTextDone: { color: '#1e7a3c' },
-  pillTextCancel: { color: '#6f6f6a' },
-  itemMeta: { fontSize: 13, color: '#8a8a86' },
+  pillText: { fontSize: 12, fontFamily: F.semibold },
+  itemMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  itemMeta: { fontSize: 13, fontFamily: F.regular },
 });

@@ -1,15 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  FlatList,
-  ActivityIndicator,
-  RefreshControl,
-} from 'react-native';
+import { View, Text, StyleSheet, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
 import { getRewards, redeemReward, getRedemptions } from './TokenApi';
 import PopupAlert from '../components/PopupAlert';
+import { CardIcon, CreditIcon, CroissantIcon, CupIcon } from '../components/Icons';
+import { Eyebrow, PageHeader, PrimaryButton, SoftButton } from '../components/ui';
+import { ACCENT, F, SHADOW, alpha, line, ls, useTheme } from '../theme';
+
+// café rewards are mint, the Amex card is Amex blue
+function rewardLook(item) {
+  const key = `${item.slug || ''} ${item.name || ''}`.toLowerCase();
+  if (key.includes('amex')) return { tag: 'AMEX', color: ACCENT.amex, Icon: CardIcon };
+  if (key.includes('croissant')) return { tag: 'CAFÉ', color: ACCENT.g2, Icon: CroissantIcon };
+  return { tag: 'CAFÉ', color: ACCENT.g2, Icon: CupIcon };
+}
 
 export default function RedeemScreen() {
   const [balance, setBalance] = useState(0);
@@ -63,8 +66,8 @@ export default function RedeemScreen() {
     if (busyId) return;
     if (balance < reward.token_cost) {
       showAlert(
-        'Not enough tokens',
-        `You need ${reward.token_cost} tokens for ${reward.name}. You have ${balance}.`
+        'Not enough credits',
+        `You need ${reward.token_cost} credits for ${reward.name}. You have ${balance}.`
       );
       return;
     }
@@ -86,78 +89,100 @@ export default function RedeemScreen() {
     }
   }
 
+  const { t } = useTheme();
+
   if (loading) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color="#006FCF" />
+      <View style={[styles.container, styles.center, { backgroundColor: t.bg }]}>
+        <ActivityIndicator color={ACCENT.g2} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: t.bg }]}>
       <FlatList
         data={rewards}
         keyExtractor={(item) => String(item.id)}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#006FCF" />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={ACCENT.g2} />
         }
         contentContainerStyle={styles.list}
         ListHeaderComponent={
           <View>
-            <Text style={styles.heading}>Redeem</Text>
-            <Text style={styles.subheading}>Campus café & Amex gift cards</Text>
-
-            <View style={styles.balanceCard}>
-              <Text style={styles.balanceLabel}>Your tokens</Text>
-              <Text style={styles.balanceValue}>{balance}</Text>
+            <PageHeader title="Redeem" sub="Café & Amex gift cards" credits={balance} />
+            <View style={[styles.balance, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+              <View style={styles.balanceText}>
+                <Eyebrow>YOUR CREDITS</Eyebrow>
+                <Text style={[styles.balanceValue, { color: t.ink }]}>{balance}</Text>
+                <Text style={[styles.balanceSub, { color: t.muted }]} numberOfLines={1}>
+                  1 credit for every 5 minutes of focus
+                </Text>
+              </View>
+              <CreditIcon size={64} />
             </View>
-
-            <Text style={styles.sectionTitle}>Available</Text>
+            <Eyebrow style={styles.section}>AVAILABLE</Eyebrow>
           </View>
         }
-        ListEmptyComponent={<Text style={styles.empty}>No rewards available.</Text>}
+        ListEmptyComponent={<Text style={[styles.empty, { color: t.muted }]}>No rewards available.</Text>}
+        ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
         renderItem={({ item }) => {
           const canBuy = balance >= item.token_cost;
           const busy = busyId === item.id;
+          const { tag, color, Icon } = rewardLook(item);
+          const price = (
+            <>
+              <Text style={[styles.price, { color: canBuy ? '#FFFFFF' : t.muted }]}>
+                {busy ? '…' : item.token_cost}
+              </Text>
+              <CreditIcon size={14} />
+            </>
+          );
           return (
-            <View style={styles.card}>
-              <View style={styles.cardTop}>
-                <View style={styles.amexTag}>
-                  <Text style={styles.amexTagText}>AMEX</Text>
-                </View>
-                <Text style={styles.cost}>{item.token_cost} tokens</Text>
+            <View style={[styles.reward, { backgroundColor: t.surface, borderColor: line(t, 0.05) }]}>
+              <View style={[styles.rewardIcon, { backgroundColor: alpha(color, 0.1) }]}>
+                <Icon size={24} color={color} />
               </View>
-              <Text style={styles.cardName}>{item.name}</Text>
-              <Text style={styles.cardDesc}>{item.description}</Text>
-              <Pressable
-                style={[styles.buyBtn, !canBuy && styles.buyBtnOff]}
-                onPress={() => onRedeem(item)}
-                disabled={busy}
-              >
-                <Text style={styles.buyBtnText}>
-                  {busy ? 'Redeeming…' : canBuy ? 'Redeem' : 'Need more tokens'}
+              <View style={styles.rewardMain}>
+                <View style={styles.rewardTitleRow}>
+                  <Text style={[styles.rewardName, { color: t.ink }]}>{item.name}</Text>
+                  <View style={[styles.tag, { backgroundColor: alpha(color, 0.1) }]}>
+                    <Text style={[styles.tagText, { color }]}>{tag}</Text>
+                  </View>
+                </View>
+                <Text style={[styles.rewardDesc, { color: t.muted }]} numberOfLines={1}>
+                  {item.description}
                 </Text>
-              </Pressable>
+              </View>
+              {canBuy ? (
+                <PrimaryButton size="small" onPress={() => onRedeem(item)} disabled={busy}>
+                  {price}
+                </PrimaryButton>
+              ) : (
+                <SoftButton onPress={() => onRedeem(item)}>{price}</SoftButton>
+              )}
             </View>
           );
         }}
         ListFooterComponent={
           history.length > 0 ? (
-            <View style={styles.historyWrap}>
-              <Text style={styles.sectionTitle}>Your codes</Text>
-              {history.map((row) => (
-                <View key={row.id} style={styles.historyCard}>
-                  <Text style={styles.historyName}>{row.reward_name}</Text>
-                  <Text style={styles.historyCode}>{row.code}</Text>
-                  <Text style={styles.historyMeta}>{row.token_cost} tokens</Text>
-                </View>
-              ))}
+            <View>
+              <Eyebrow style={styles.section}>YOUR CODES</Eyebrow>
+              <View style={styles.codes}>
+                {history.map((row) => (
+                  <View key={row.id} style={[styles.code, { backgroundColor: t.surface }]}>
+                    <View style={styles.codeMain}>
+                      <Text style={[styles.codeName, { color: t.ink }]}>{row.reward_name}</Text>
+                      <Text style={styles.codeValue}>{row.code}</Text>
+                    </View>
+                    <Text style={[styles.codeCost, { color: t.muted }]}>{row.token_cost} credits</Text>
+                  </View>
+                ))}
+              </View>
             </View>
           ) : null
         }
       />
-
       <PopupAlert
         visible={alert.visible}
         title={alert.title}
@@ -168,148 +193,59 @@ export default function RedeemScreen() {
   );
 }
 
+// sizes from the Figma "Redeem" frame
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f6f6f4',
-  },
-  center: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  list: {
-    paddingTop: 72,
-    paddingHorizontal: 20,
-    paddingBottom: 120,
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#1c1c1a',
-    letterSpacing: -0.4,
-  },
-  subheading: {
-    marginTop: 6,
-    marginBottom: 20,
-    fontSize: 15,
-    color: '#6f6f6a',
-  },
-  balanceCard: {
-    backgroundColor: '#006FCF',
-    borderRadius: 18,
-    padding: 20,
-    marginBottom: 24,
-  },
-  balanceLabel: {
-    color: '#ffffffcc',
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-    textTransform: 'uppercase',
-  },
-  balanceValue: {
-    marginTop: 6,
-    color: '#fff',
-    fontSize: 36,
-    fontWeight: '700',
-  },
-  sectionTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: '#8a8a86',
-    marginBottom: 12,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 18,
-    padding: 18,
-    marginBottom: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  cardTop: {
+  container: { flex: 1 },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  list: { paddingTop: 62, paddingHorizontal: 24, paddingBottom: 120 },
+
+  balance: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
+    gap: 14,
+    marginTop: 18,
+    padding: 20,
+    borderRadius: 24,
+    borderWidth: 1,
+    boxShadow: SHADOW.card,
   },
-  amexTag: {
-    backgroundColor: '#006FCF',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  amexTagText: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  cost: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1c1c1a',
-  },
-  cardName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1c1c1a',
-  },
-  cardDesc: {
-    marginTop: 4,
-    marginBottom: 14,
-    fontSize: 14,
-    color: '#6f6f6a',
-    lineHeight: 20,
-  },
-  buyBtn: {
-    backgroundColor: '#1c1c1a',
-    borderRadius: 999,
-    paddingVertical: 12,
+  balanceText: { flex: 1, gap: 2, marginRight: -14 }, // text may use the gap next to the coin, like in Figma
+  balanceValue: { fontSize: 44, fontFamily: F.bold, letterSpacing: ls(44, -2) },
+  balanceSub: { fontSize: 13, fontFamily: F.medium },
+  section: { marginTop: 20, marginBottom: 8 },
+
+  reward: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
+    padding: 12,
+    borderRadius: 20,
+    borderWidth: 1,
   },
-  buyBtnOff: {
-    backgroundColor: '#c8c8c4',
+  rewardIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  rewardMain: { flex: 1, gap: 3 },
+  rewardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  rewardName: { fontSize: 15, fontFamily: F.semibold },
+  tag: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  tagText: { fontSize: 9, fontFamily: F.bold, letterSpacing: ls(9, 6) },
+  rewardDesc: { fontSize: 12, fontFamily: F.regular },
+  price: { fontSize: 14, fontFamily: F.bold },
+
+  codes: { gap: 8 },
+  code: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: alpha(ACCENT.g2, 0.5),
   },
-  buyBtnText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  historyWrap: {
-    marginTop: 20,
-  },
-  historyCard: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
-    padding: 14,
-    marginBottom: 8,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  historyName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: '#1c1c1a',
-  },
-  historyCode: {
-    marginTop: 6,
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#006FCF',
-    letterSpacing: 0.3,
-  },
-  historyMeta: {
-    marginTop: 4,
-    fontSize: 12,
-    color: '#8a8a86',
-  },
-  empty: {
-    textAlign: 'center',
-    color: '#8a8a86',
-    marginTop: 16,
-    fontSize: 15,
-  },
+  codeMain: { flex: 1, gap: 2 },
+  codeName: { fontSize: 14, fontFamily: F.semibold },
+  codeValue: { fontSize: 17, fontFamily: F.bold, color: ACCENT.g2, letterSpacing: ls(17, 6) },
+  codeCost: { fontSize: 12, fontFamily: F.regular },
+  empty: { fontSize: 14, fontFamily: F.regular },
 });

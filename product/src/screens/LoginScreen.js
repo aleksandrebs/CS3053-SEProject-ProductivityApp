@@ -1,16 +1,9 @@
 import { useState } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from 'react-native';
+import { StyleSheet, Text, View, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { API_URL, API_HEADERS } from '../api';
 import PopupAlert from '../components/PopupAlert';
+import { AppIcon, Field, LinkLine, PrimaryButton } from '../components/ui';
+import { F, ls, useTheme } from '../theme';
 
 function errorText(detail) {
   if (typeof detail === 'string') return detail;
@@ -19,6 +12,7 @@ function errorText(detail) {
 }
 
 export default function LoginScreen({ onLoginSuccess, onCreateAccount }) {
+  const { t } = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [alert, setAlert] = useState({ visible: false, title: '', message: '' });
@@ -33,7 +27,6 @@ export default function LoginScreen({ onLoginSuccess, onCreateAccount }) {
       showError('Missing details', 'Please enter your email and password.');
       return;
     }
-
     setBusy(true);
     try {
       const controller = new AbortController();
@@ -49,12 +42,10 @@ export default function LoginScreen({ onLoginSuccess, onCreateAccount }) {
       });
       clearTimeout(timeout);
       const data = await response.json();
-
       if (!response.ok) {
         showError('Login failed', errorText(data.detail));
         return;
       }
-
       onLoginSuccess(data.access_token);
     } catch (error) {
       showError('Connection error', 'Could not connect to the server.');
@@ -65,58 +56,42 @@ export default function LoginScreen({ onLoginSuccess, onCreateAccount }) {
 
   return (
     <KeyboardAvoidingView
-      style={styles.screen}
+      style={[styles.screen, { backgroundColor: t.bg }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={styles.hero}>
-          <View style={styles.mark}>
-            <Text style={styles.markText}>AUP</Text>
-          </View>
-          <Text style={styles.title}>Productivity</Text>
-          <Text style={styles.subtitle}>Log in to keep your focus streak going.</Text>
-        </View>
+      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <AppIcon size={72} />
+        <Text style={[styles.title, { color: t.ink }]}>Log in</Text>
+        <Text style={[styles.subtitle, { color: t.muted }]}>Welcome back. Keep your focus streak going.</Text>
 
-        <View style={styles.card}>
-          <Text style={styles.label}>Email</Text>
-          <TextInput
-            style={styles.input}
+        <View style={styles.form}>
+          <Field
+            label="AUP email"
             value={email}
             onChangeText={setEmail}
             placeholder="you@aup.edu"
-            placeholderTextColor="#a3a39e"
             autoCapitalize="none"
             keyboardType="email-address"
             autoCorrect={false}
           />
-
-          <Text style={styles.label}>Password</Text>
-          <TextInput
-            style={styles.input}
+          <Field
+            label="Password"
             value={password}
             onChangeText={setPassword}
             placeholder="Password"
-            placeholderTextColor="#a3a39e"
             secureTextEntry
+            style={styles.gapField}
           />
-
-          <Pressable
-            style={[styles.button, busy && styles.buttonDisabled]}
+          <PrimaryButton
+            label={busy ? 'Logging in…' : 'Log In'}
             onPress={handleLogin}
             disabled={busy}
-          >
-            <Text style={styles.buttonText}>{busy ? 'Logging in…' : 'Log In'}</Text>
-          </Pressable>
+            style={styles.gapButton}
+          />
         </View>
 
-        <Pressable style={styles.linkBtn} onPress={onCreateAccount}>
-          <Text style={styles.linkText}>
-            New here? <Text style={styles.linkStrong}>Create an account</Text>
-          </Text>
-        </Pressable>
+        <View style={styles.grow} />
+        <LinkLine text="New here?" link="Create an account" onPress={onCreateAccount} />
       </ScrollView>
 
       <PopupAlert
@@ -129,100 +104,14 @@ export default function LoginScreen({ onLoginSuccess, onCreateAccount }) {
   );
 }
 
+// spacing copied from the Figma "Log in" frame (390 x 844)
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f6f6f4',
-  },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 24,
-    paddingVertical: 48,
-  },
-  hero: {
-    alignItems: 'center',
-    marginBottom: 28,
-  },
-  mark: {
-    width: 56,
-    height: 56,
-    borderRadius: 18,
-    backgroundColor: '#c1121f',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  markText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#1c1c1a',
-    letterSpacing: -0.6,
-    marginBottom: 8,
-  },
-  subtitle: {
-    fontSize: 15,
-    color: '#6f6f6a',
-    textAlign: 'center',
-    lineHeight: 22,
-    maxWidth: 260,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    padding: 22,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#8a8a86',
-    letterSpacing: 0.4,
-    marginBottom: 8,
-  },
-  input: {
-    backgroundColor: '#fafafa',
-    borderWidth: 1,
-    borderColor: '#e6e6e2',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    fontSize: 16,
-    color: '#1c1c1a',
-    marginBottom: 16,
-  },
-  button: {
-    backgroundColor: '#1c1c1a',
-    borderRadius: 999,
-    paddingVertical: 15,
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  linkBtn: {
-    marginTop: 22,
-    alignItems: 'center',
-  },
-  linkText: {
-    fontSize: 15,
-    color: '#6f6f6a',
-  },
-  linkStrong: {
-    color: '#c1121f',
-    fontWeight: '700',
-  },
+  screen: { flex: 1 },
+  scroll: { flexGrow: 1, paddingTop: 62 + 70, paddingHorizontal: 24, paddingBottom: 40 },
+  title: { fontSize: 34, fontFamily: F.bold, letterSpacing: ls(34, -2), marginTop: 28 },
+  subtitle: { fontSize: 15, fontFamily: F.regular, marginTop: 6 },
+  form: { marginTop: 32 },
+  gapField: { marginTop: 22 },
+  gapButton: { marginTop: 36 },
+  grow: { flex: 1 },
 });

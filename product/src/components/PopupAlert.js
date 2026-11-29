@@ -1,68 +1,50 @@
-import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
+import { Modal, View, Text, StyleSheet } from 'react-native';
+import { F, line, useTheme } from '../theme';
+import { OutlineButton, PrimaryButton } from './ui';
 
-export default function PopupAlert({ visible, title, message, onClose }) {
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={onClose}
-    >
-      <View style={styles.backdrop}>
-        <View style={styles.card}>
-          <Text style={styles.title}>{title || 'Notice'}</Text>
-          <Text style={styles.message}>{message}</Text>
-          <Pressable style={styles.button} onPress={onClose}>
-            <Text style={styles.buttonText}>OK</Text>
-          </Pressable>
-        </View>
-      </View>
-    </Modal>
-  );
+// Small message box (errors, "Redeemed" + code). Uses the same card + mint button as the app.
+// With onConfirm it asks a question: [cancelLabel] [confirmLabel]
+export default function PopupAlert({ visible, title, message, onClose, onConfirm, confirmLabel = 'OK', cancelLabel = 'Cancel' }) {
+    const { t } = useTheme();
+    return (
+        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+            <View style={styles.backdrop}>
+                <View style={[styles.card, { backgroundColor: t.surface, borderColor: line(t, 0.06) }]}>
+                    <Text style={[styles.title, { color: t.ink }]}>{title || 'Notice'}</Text>
+                    <Text style={[styles.message, { color: t.muted }]}>{message}</Text>
+                    {onConfirm ? (
+                        <View style={styles.row}>
+                            <OutlineButton label={cancelLabel} onPress={onClose} style={styles.half} />
+                            <PrimaryButton label={confirmLabel} onPress={onConfirm} style={styles.half} />
+                        </View>
+                    ) : (
+                        <PrimaryButton label="OK" onPress={onClose} />
+                    )}
+                </View>
+            </View>
+        </Modal>
+    );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(28, 28, 26, 0.45)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 28,
-  },
-  card: {
-    width: '100%',
-    maxWidth: 340,
-    backgroundColor: '#fff',
-    borderRadius: 22,
-    paddingTop: 28,
-    paddingHorizontal: 24,
-    paddingBottom: 20,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: '#e6e6e2',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#1c1c1a',
-    marginBottom: 10,
-    textAlign: 'center',
-  },
-  message: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: '#6f6f6a',
-    textAlign: 'center',
-    marginBottom: 24,
-  },
-  button: {
-    backgroundColor: '#1c1c1a',
-    borderRadius: 999,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
-  },
+    backdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(14,26,23,0.45)',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: 28,
+    },
+    card: {
+        width: '100%',
+        maxWidth: 340,
+        borderRadius: 24,
+        borderWidth: 1,
+        paddingTop: 28,
+        paddingHorizontal: 24,
+        paddingBottom: 20,
+    },
+    title: { fontSize: 18, fontFamily: F.bold, marginBottom: 10, textAlign: 'center' },
+    message: { fontSize: 15, lineHeight: 22, fontFamily: F.regular, textAlign: 'center', marginBottom: 24 },
+    row: { flexDirection: 'row', gap: 12 },
+    half: { flex: 1, flexBasis: 0 },
 });
