@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ACCENT, AVATAR_COLORS, F, SHADOW, alpha, line, ls, useTheme } from '../theme';
-import { AppGlyph, CreditIcon, FlameIcon } from './Icons';
+import { AppGlyph, CreditIcon, EyeIcon, EyeOffIcon, FlameIcon } from './Icons';
 import { getBalance, getStreak } from '../screens/TokenApi';
 
 // ---------- header with the streak + credits badges
@@ -219,19 +219,42 @@ export function LinkLine({ text, link, onPress }) {
 
 // ---------- form input with a label above it
 
-export function Field({ label, style, labelGap = 8, ...inputProps }) {
+export function Field({ label, style, labelGap = 8, secureTextEntry, ...inputProps }) {
     const { t } = useTheme();
+    const [revealed, setRevealed] = useState(false);
+    // password fields pass secureTextEntry — show a reveal button on the right
+    const isPassword = secureTextEntry === true;
+
     return (
         <View style={style}>
             <Text style={[styles.fieldLabel, { color: t.muted, marginBottom: labelGap }]}>{label}</Text>
-            <TextInput
-                placeholderTextColor={alpha(t.muted, 0.7)}
-                style={[
-                    styles.input,
-                    { backgroundColor: t.surface, borderColor: line(t, 0.08), color: t.ink },
-                ]}
-                {...inputProps}
-            />
+            <View style={styles.inputWrap}>
+                <TextInput
+                    placeholderTextColor={alpha(t.muted, 0.7)}
+                    style={[
+                        styles.input,
+                        isPassword && styles.inputWithToggle,
+                        { backgroundColor: t.surface, borderColor: line(t, 0.08), color: t.ink },
+                    ]}
+                    secureTextEntry={isPassword ? !revealed : secureTextEntry}
+                    {...inputProps}
+                />
+                {isPassword ? (
+                    <Pressable
+                        onPress={() => setRevealed((v) => !v)}
+                        hitSlop={8}
+                        style={styles.eyeBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={revealed ? 'Hide password' : 'Show password'}
+                    >
+                        {revealed ? (
+                            <EyeOffIcon size={20} color={t.muted} />
+                        ) : (
+                            <EyeIcon size={20} color={t.muted} />
+                        )}
+                    </Pressable>
+                ) : null}
+            </View>
         </View>
     );
 }
@@ -357,6 +380,7 @@ const styles = StyleSheet.create({
     linkLine: { flexDirection: 'row', gap: 4, paddingVertical: 12, alignSelf: 'flex-start' },
 
     fieldLabel: { fontSize: 13, fontFamily: F.semibold },
+    inputWrap: { position: 'relative', justifyContent: 'center' },
     input: {
         borderRadius: 14,
         borderWidth: 1,
@@ -365,6 +389,14 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontFamily: F.medium,
         outlineStyle: 'none', // web: no blue focus ring (not in the design)
+    },
+    inputWithToggle: { paddingRight: 48 },
+    eyeBtn: {
+        position: 'absolute',
+        right: 14,
+        top: 0,
+        bottom: 0,
+        justifyContent: 'center',
     },
 
     toggle: { width: 50, height: 30, borderRadius: 999, padding: 3, justifyContent: 'center' },

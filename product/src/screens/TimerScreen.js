@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, AppState, Platform } from 'react-native';
+import { View, Text, StyleSheet, AppState, Platform, ScrollView } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import * as Haptics from 'expo-haptics';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -331,7 +331,12 @@ export default function TimerScreen({ onOpenStreak }) {
     // ---------- Session complete
     if (done) {
         return (
-            <View style={[styles.screen, { backgroundColor: t.bg }]}>
+            <ScrollView
+                style={{ flex: 1, backgroundColor: t.bg }}
+                contentContainerStyle={[styles.screen, { backgroundColor: t.bg }]}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+            >
                 <RingFill size={220} frac={1} style={styles.doneRing}>
                     <DoneCheckIcon size={64} />
                     <Text style={styles.doneLabel}>Done</Text>
@@ -394,7 +399,7 @@ export default function TimerScreen({ onOpenStreak }) {
                 />
                 <View style={{ height: 4 }} />
                 <TextButton label="Back to timer" onPress={backToTimer} />
-            </View>
+            </ScrollView>
         );
     }
 
@@ -411,81 +416,89 @@ export default function TimerScreen({ onOpenStreak }) {
     }
 
     return (
-        <View style={[styles.screen, { backgroundColor: t.bg }]}>
-            <PageHeader
-                title={title}
-                sub={sub}
-                streak={streak}
-                credits={tokens}
-                onPressStreak={onOpenStreak}
-                titleSpacing={-1}
-            />
-
-            <View style={{ height: 24 }} />
-            <Segmented items={MODES} value={mode} onChange={onModePress} fontSize={15} dim={started} />
-            <View style={{ height: 36 }} />
-
-            <RingFill size={RING} frac={started ? (total - remaining) / total : 0}>
-                {showWheel ? (
-                    <MinuteWheel value={customMins} onChange={pickCustomMins} size={DISC} />
-                ) : (
-                    <>
-                        <Text style={[styles.time, total >= 3600 && styles.timeLong, { color: t.ink }]}>
-                            {clockText(remaining, total)}
-                        </Text>
-                        <Text style={[styles.timeSub, { color: t.ink }]}>
-                            {started
-                                ? `left of ${minutesLabel(Math.round(total / 60))}`
-                                : `${modeLabel} · ${minutesLabel(Math.round(total / 60))}`}
-                        </Text>
-                    </>
-                )}
-            </RingFill>
-
-            <View style={{ height: 28 }} />
-            {showWheel ? (
-                <>
-                    <View style={styles.hint}>
-                        <UpDownIcon size={14} color={t.muted} />
-                        <Text style={[styles.hintText, { color: t.muted }]}>Scroll up or down to set the time</Text>
-                    </View>
-                    <View style={{ height: 12 }} />
-                </>
-            ) : null}
-
-            {started ? (
-                <Chip>
-                    <ChipText>+{awarded.current - sessionBase.current}</ChipText>
-                    <CreditIcon size={16} />
-                    <ChipText>earned · next in {minSec(nextIn)}</ChipText>
-                </Chip>
-            ) : (
-                <Chip>
-                    <ChipText>Earn {earnable}</ChipText>
-                    <CreditIcon size={16} />
-                    <ChipText>· 1 every 5 min</ChipText>
-                </Chip>
-            )}
-
-            <View style={styles.grow} />
-
-            {started ? (
-                <View style={styles.actions}>
-                    <OutlineButton label="End" onPress={reset} style={styles.flex} />
-                    <PrimaryButton
-                        label={running ? 'Pause' : 'Resume'}
-                        onPress={running ? pause : start}
-                        size="big"
-                        style={styles.flex}
-                    />
-                </View>
-            ) : (
-                <PrimaryButton
-                    label={mode === 'break' ? 'Start break' : 'Start focus'}
-                    onPress={start}
-                    size="big"
+        <View style={{ flex: 1, backgroundColor: t.bg }}>
+            <ScrollView
+                style={{ flex: 1 }}
+                contentContainerStyle={[styles.screen, { backgroundColor: t.bg }]}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                bounces
+            >
+                <PageHeader
+                    title={title}
+                    sub={sub}
+                    streak={streak}
+                    credits={tokens}
+                    onPressStreak={onOpenStreak}
+                    titleSpacing={-1}
                 />
-            )}
+
+                <View style={{ height: 24 }} />
+                <Segmented items={MODES} value={mode} onChange={onModePress} fontSize={15} dim={started} />
+                <View style={{ height: 36 }} />
+
+                <RingFill size={RING} frac={started ? (total - remaining) / total : 0}>
+                    {showWheel ? (
+                        <MinuteWheel value={customMins} onChange={pickCustomMins} size={DISC} />
+                    ) : (
+                        <>
+                            <Text style={[styles.time, total >= 3600 && styles.timeLong, { color: t.ink }]}>
+                                {clockText(remaining, total)}
+                            </Text>
+                            <Text style={[styles.timeSub, { color: t.ink }]}>
+                                {started
+                                    ? `left of ${minutesLabel(Math.round(total / 60))}`
+                                    : `${modeLabel} · ${minutesLabel(Math.round(total / 60))}`}
+                            </Text>
+                        </>
+                    )}
+                </RingFill>
+
+                <View style={{ height: 28 }} />
+                {showWheel ? (
+                    <>
+                        <View style={styles.hint}>
+                            <UpDownIcon size={14} color={t.muted} />
+                            <Text style={[styles.hintText, { color: t.muted }]}>Scroll up or down to set the time</Text>
+                        </View>
+                        <View style={{ height: 12 }} />
+                    </>
+                ) : null}
+
+                {started ? (
+                    <Chip>
+                        <ChipText>+{awarded.current - sessionBase.current}</ChipText>
+                        <CreditIcon size={16} />
+                        <ChipText>earned · next in {minSec(nextIn)}</ChipText>
+                    </Chip>
+                ) : (
+                    <Chip>
+                        <ChipText>Earn {earnable}</ChipText>
+                        <CreditIcon size={16} />
+                        <ChipText>· 1 every 5 min</ChipText>
+                    </Chip>
+                )}
+
+                <View style={styles.grow} />
+
+                {started ? (
+                    <View style={styles.actions}>
+                        <OutlineButton label="End" onPress={reset} style={styles.flex} />
+                        <PrimaryButton
+                            label={running ? 'Pause' : 'Resume'}
+                            onPress={running ? pause : start}
+                            size="big"
+                            style={styles.flex}
+                        />
+                    </View>
+                ) : (
+                    <PrimaryButton
+                        label={mode === 'break' ? 'Start break' : 'Start focus'}
+                        onPress={start}
+                        size="big"
+                    />
+                )}
+            </ScrollView>
 
             <PopupAlert
                 visible={askSwitch !== null}
@@ -507,13 +520,15 @@ export default function TimerScreen({ onOpenStreak }) {
 // sizes from the Figma timer frames (390 x 844)
 const styles = StyleSheet.create({
     screen: {
-        flex: 1,
+        flexGrow: 1,
         alignItems: 'center',
         paddingTop: 62,
         paddingHorizontal: 24,
-        paddingBottom: 112,
+        // leave room under Start/Pause so the floating tab bar does not cover them
+        paddingBottom: 130,
+        minHeight: '100%',
     },
-    grow: { flex: 1 },
+    grow: { flexGrow: 1, minHeight: 24 },
     flex: { flex: 1, flexBasis: 0 },
     time: { fontSize: 64, fontFamily: F.light, letterSpacing: ls(64, -2) },
     timeLong: { fontSize: 52, letterSpacing: ls(52, -2) }, // "1:29:59" must fit inside the ring
