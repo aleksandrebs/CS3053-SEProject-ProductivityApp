@@ -1,4 +1,4 @@
-# CS3053-SEProject-ProductivityApp
+# Focus-Study
 
 This is the repository for our AUP CS3053 Software Engineering Fall26 class project.
 
@@ -14,9 +14,7 @@ This is the repository for our AUP CS3053 Software Engineering Fall26 class proj
 
 See [backend/README.md](backend/README.md) for how to run the FastAPI server.
 
-## Deploy on Vercel (browser link, no Expo Go)
-
-You need **two** Vercel projects plus a **Postgres** database.
+## Deploy on Vercel 
 
 ### 1. Postgres
 
